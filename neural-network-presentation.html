@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Interactive Neural Networks - CBSE AI</title>
+    <style>
+        :root {
+            --primary: #00f2fe;
+            --secondary: #4facfe;
+            --accent1: #ff0844;
+            --accent2: #f4d03f;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #020208;
+            color: #fff;
+        }
+        
+        #canvas-container {
+            position: absolute;
+            top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0;
+        }
+        
+        .presentation {
+            position: absolute;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            perspective: 1500px;
+            pointer-events: none; 
+        }
+
+        .slide {
+            position: absolute;
+            width: 85%;
+            max-width: 1100px;
+            max-height: 85vh;
+            min-height: 70vh;
+            height: auto;
+            background: rgba(20, 20, 30, 0.4);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 30px;
+            padding: 50px 60px;
+            box-sizing: border-box;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), inset 0 0 20px rgba(255, 255, 255, 0.05);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            overflow-y: auto;
+            overflow-x: hidden;
+            
+            transition: transform 1.2s cubic-bezier(0.68, -0.55, 0.265, 1.55), opacity 1s ease;
+            opacity: 0;
+            transform: translateZ(-1200px) rotateY(90deg) rotateX(10deg);
+            pointer-events: auto;
+        }
+
+        /* Custom Scrollbar for Slides */
+        .slide::-webkit-scrollbar { display: none; } /* Safari and Chrome */
+        .slide {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+
+        .slide.active {
+            opacity: 1;
+            transform: translateZ(0) rotateY(0deg) rotateX(0deg);
+        }
+
+        .slide.previous {
+            opacity: 0;
+            transform: translateZ(-1200px) rotateY(-90deg) rotateX(-10deg);
+        }
+        
+        h1 { 
+            font-size: 3.5rem; 
+            background: linear-gradient(90deg, var(--primary) 0%, var(--secondary) 100%); 
+            -webkit-background-clip: text; 
+            -webkit-text-fill-color: transparent; 
+            margin-bottom: 20px;
+            text-shadow: 0 0 30px rgba(0, 242, 254, 0.3);
+        }
+        
+        h2 { font-size: 2.5rem; color: var(--secondary); margin-bottom: 20px;}
+        p { font-size: 1.4rem; line-height: 1.7; max-width: 800px; margin-bottom: 20px; color: #e0e0e0; }
+        
+        .highlight { color: var(--accent2); font-weight: bold; }
+        
+        /* Interactive Buttons */
+        .controls {
+            position: absolute; bottom: 40px; right: 40px;
+            z-index: 20; display: flex; justify-content: flex-end; gap: 20px;
+            pointer-events: none; 
+        }
+
+        button {
+            background: rgba(79, 172, 254, 0.1);
+            border: 2px solid var(--secondary);
+            color: #fff; padding: 12px 30px; font-size: 1.1rem;
+            border-radius: 40px; cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            backdrop-filter: blur(10px); text-transform: uppercase;
+            letter-spacing: 2px; font-weight: bold; pointer-events: auto;
+        }
+
+        button:hover {
+            background: var(--secondary); box-shadow: 0 0 25px var(--secondary);
+            transform: translateY(-5px) scale(1.05);
+        }
+        button:disabled { opacity: 0.3; cursor: not-allowed; transform: none; box-shadow: none;}
+        
+        .action-btn {
+            background: linear-gradient(45deg, var(--accent1), #ff758c);
+            border: none;
+            box-shadow: 0 10px 20px rgba(255, 8, 68, 0.4);
+            margin-top: 30px;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+        }
+        .action-btn:hover { background: linear-gradient(45deg, #ff758c, var(--accent1)); box-shadow: 0 10px 30px rgba(255, 8, 68, 0.7); }
+
+        /* Pizza Example Animation CSS */
+        .mg-container {
+            display: flex; align-items: center; justify-content: space-around;
+            width: 100%; margin-top: 40px; margin-bottom: 30px; position: relative;
+        }
+        .mg-step {
+            display: flex; flex-direction: column; align-items: center; z-index: 2;
+            background: rgba(0,0,0,0.4); padding: 30px 20px; border-radius: 25px;
+            border: 1px solid rgba(255,255,255,0.1);
+            width: 220px;
+        }
+        .mg-emoji { font-size: 5rem; margin-bottom: 10px; transition: all 0.5s ease; }
+        .mg-title { font-weight: bold; font-size: 1.2rem; color: var(--primary); }
+        .mg-desc { font-size: 0.9rem; color: #bbb; margin-top: 5px; }
+
+        /* Animation Classes */
+        @keyframes flowRight {
+            0% { transform: translateX(0) scale(1); opacity: 1; }
+            50% { transform: translateX(150px) scale(0.5); opacity: 0; }
+            100% { transform: translateX(0) scale(1); opacity: 1; }
+        }
+        @keyframes churn {
+            0% { transform: rotate(0deg) scale(1); }
+            50% { transform: rotate(180deg) scale(1.2); filter: drop-shadow(0 0 20px #ff0844); }
+            100% { transform: rotate(360deg) scale(1); }
+        }
+        @keyframes popOut {
+            0% { transform: scale(0.5); opacity: 0; filter: drop-shadow(0 0 0px #f4d03f); }
+            80% { transform: scale(1.2); opacity: 1; filter: drop-shadow(0 0 40px #f4d03f); }
+            100% { transform: scale(1); opacity: 1; filter: drop-shadow(0 0 20px #f4d03f); }
+        }
+
+        .anim-ingred-flow { animation: flowRight 2s forwards; }
+        .anim-baking { animation: churn 2s infinite; }
+        .anim-pizza-pop { animation: popOut 1s forwards; }
+
+        /* Network Diagram Interactive */
+        .network-diagram {
+            display: flex; justify-content: center; align-items: center; gap: 80px;
+            margin-top: 30px; position: relative;
+        }
+        .layer { display: flex; flex-direction: column; gap: 30px; align-items: center; z-index: 2; }
+        .node {
+            width: 70px; height: 70px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; font-weight: bold;
+            transition: all 0.3s; position: relative;
+        }
+        
+        .node-input { background: var(--primary); box-shadow: 0 0 15px var(--primary); cursor: pointer; }
+        .node-input:hover { transform: scale(1.1); box-shadow: 0 0 25px var(--primary); }
+        
+        .node-hidden { background: var(--accent1); box-shadow: 0 0 15px var(--accent1); }
+        .node-output { background: var(--accent2); box-shadow: 0 0 15px var(--accent2); }
+
+        .signal {
+            position: absolute; width: 15px; height: 15px; background: #fff;
+            border-radius: 50%; box-shadow: 0 0 15px #fff; opacity: 0;
+            pointer-events: none;
+        }
+
+        /* SVG Paths */
+        .paths { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+        .path-line { stroke: rgba(255,255,255,0.1); stroke-width: 4; transition: stroke 0.3s; }
+        
+        @keyframes flowDash {
+            from { stroke-dashoffset: 30; }
+            to { stroke-dashoffset: 0; }
+        }
+        
+        .path-flow-in { 
+            stroke: var(--primary); 
+            stroke-dasharray: 15, 15;
+            animation: flowDash 0.5s linear infinite;
+            filter: drop-shadow(0 0 8px var(--primary)); 
+        }
+        
+        .path-flow-out { 
+            stroke: var(--accent1); 
+            stroke-dasharray: 15, 15;
+            animation: flowDash 0.5s linear infinite;
+            filter: drop-shadow(0 0 8px var(--accent1)); 
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<div class="presentation" id="presentation">
+
+    <!-- Slide 1: Intro -->
+    <div class="slide active">
+        <div style="background: rgba(255,255,255,0.1); padding: 5px 15px; border-radius: 20px; font-size: 1rem; color: #aaa; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.2);">CBSE AI Curriculum</div>
+        <h1>Neural Networks</h1>
+        <p>The <span class="highlight">Brain</span> Inside Your Computer!</p>
+        <p style="font-size: 1.1rem; color: #aaa;">Interactive 3D Lesson for Students</p>
+    </div>
+
+    <!-- Slide 2: The Philosophy of Learning -->
+    <div class="slide">
+        <div style="font-size: 4rem; margin-bottom: 10px; text-shadow: 0 0 20px var(--accent2);">🪔</div>
+        <h2 style="font-style: italic; color: #fff; font-size: 2.2rem; line-height: 1.4;">"Bhavabhyasanam abhyassheelanam satat kriya"</h2>
+        <h3 style="color: var(--secondary); margin-top: -5px; margin-bottom: 30px; font-size: 1.4rem;">— Practice Makes Perfect (Bhagavad Gita)</h3>
+        
+        <p>Before we understand computers, we must understand <span class="highlight">Learning</span>.</p>
+        <p>Just as humans master skills through continuous practice, <b>Neural Networks</b> replicate this ancient philosophy! By practicing on data over and over again, the artificial neurons form stronger connections until they learn to be perfect.</p>
+    </div>
+
+    <!-- Slide 3: Real Life Example (Making a Pizza) -->
+    <div class="slide">
+        <h2>Real Life Example: Making a Pizza! 🍕</h2>
+        <p>Before we talk about computers, let's look at how we make a <span class="highlight">Pizza</span>. <br>We take <span style="color:var(--primary)">Raw Ingredients</span>, <span style="color:var(--accent1)">process (mix and bake)</span> them, and get a <span style="color:var(--accent2)">Delicious Output</span>.</p>
+        
+        <div class="mg-container">
+            <div class="mg-step" id="step-input">
+                <div class="mg-emoji" id="emoji-ingred">🍅🧀</div>
+                <div class="mg-title" style="color: var(--primary);">1. Raw Data</div>
+                <div class="mg-desc">Input (Ingredients)</div>
+            </div>
+            
+            <div style="font-size: 2rem;">➡️</div>
+            
+            <div class="mg-step" id="step-hidden">
+                <div class="mg-emoji" id="emoji-bake">🌀🔥</div>
+                <div class="mg-title" style="color: var(--accent1);">2. Processing</div>
+                <div class="mg-desc">Hidden Layers (Baking)</div>
+            </div>
+
+            <div style="font-size: 2rem;">➡️</div>
+            
+            <div class="mg-step" id="step-output">
+                <div class="mg-emoji" id="emoji-pizza" style="opacity: 0.3; filter: grayscale(1);">🍕</div>
+                <div class="mg-title" style="color: var(--accent2);">3. Delicious Result</div>
+                <div class="mg-desc">Output (Pizza!)</div>
+            </div>
+        </div>
+        
+        <button class="action-btn" onclick="playPizzaAnimation()">Bake the Pizza! ▶️</button>
+    </div>
+
+    <!-- Slide 4: Connecting to AI -->
+    <div class="slide">
+        <h2>How Neural Networks Work 🧠💻</h2>
+        <p>Just like making a pizza, a Neural Network has 3 main parts to process information!</p>
+        <br>
+        <p><b>1. Input Layer:</b> Takes in the raw data (like Ingredients).</p>
+        <p><b>2. Hidden Layers:</b> The computer does complex math and finds patterns (like Mixing & Baking).</p>
+        <p><b>3. Output Layer:</b> Gives us the final answer (like the Pizza).</p>
+    </div>
+
+    <!-- Slide 5: Exam Definition -->
+    <div class="slide">
+        <h2>What is a Neural Network? 📝</h2>
+        <h3 style="color: var(--secondary); margin-top: -5px; margin-bottom: 30px; font-weight: normal;">(Perfect for your exams!)</h3>
+        
+        <div style="background: rgba(255,255,255,0.05); border: 2px dashed rgba(255,255,255,0.2); padding: 35px; border-radius: 20px; text-align: left; box-shadow: inset 0 0 20px rgba(0,0,0,0.5); max-width: 900px;">
+            <p style="font-size: 1.6rem; line-height: 1.6; margin: 0; color: #fff;">
+                "A Neural Network is a computer program inspired by the <span class="highlight">human brain</span>. It uses artificial neurons connected in <span style="color:var(--primary)">layers</span> to <span style="color:var(--accent1)">learn from data</span>, recognize patterns, and <span style="color:var(--accent2)">make decisions</span> on its own."
+            </p>
+        </div>
+
+        <div style="margin-top: 40px; display: flex; justify-content: center; gap: 20px; font-weight: bold;">
+            <div style="background: rgba(0,242,254,0.1); padding: 12px 25px; border-radius: 12px; border: 1px solid var(--primary); color: var(--primary);">🧠 Brain-Inspired</div>
+            <div style="background: rgba(255,8,68,0.1); padding: 12px 25px; border-radius: 12px; border: 1px solid var(--accent1); color: var(--accent1);">📚 Learns from Data</div>
+            <div style="background: rgba(244,208,63,0.1); padding: 12px 25px; border-radius: 12px; border: 1px solid var(--accent2); color: var(--accent2);">🤖 Makes Decisions</div>
+        </div>
+    </div>
+
+    <!-- Slide 5: Interactive Network Demo -->
+    <div class="slide">
+        <h2>Try It! Send the Data ⚡</h2>
+        <p>Click on the <span style="color:var(--primary)">Input Data</span> node to watch the signal travel through the <span style="color:var(--accent1)">Hidden Layers</span> to generate a <span style="color:var(--accent2)">Result</span>!</p>
+        
+        <div class="network-diagram" id="network-container">
+            <svg class="paths">
+                <!-- Lines drawn with JS -->
+            </svg>
+
+            <div class="layer">
+                <div style="color: var(--primary); font-weight: bold; margin-bottom: 10px;">Input Layer (Raw Data)</div>
+                <div class="node node-input" id="node-in" onclick="sendSignal()">Click Me!</div>
+            </div>
+            
+            <div class="layer">
+                <div style="color: var(--accent1); font-weight: bold; margin-bottom: 10px;">Hidden Layer (Processing)</div>
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 5px;">
+                    <div class="node node-hidden" id="node-h1">Math</div>
+                    <div style="font-size: 0.8rem; color: #ddd; text-align: center; line-height: 1.2;">
+                        <b>Weights</b><br>
+                        <span style="color: #aaa; font-size: 0.7rem;">(Linear Regression)</span>
+                    </div>
+                </div>
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 5px;">
+                    <div class="node node-hidden" id="node-h2">Logic</div>
+                    <div style="font-size: 0.8rem; color: #ddd; text-align: center; line-height: 1.2;">
+                        <b>Activation</b><br>
+                        <span style="color: #aaa; font-size: 0.7rem;">(ReLU / Sigmoid)</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="layer">
+                <div style="color: var(--accent2); font-weight: bold; margin-bottom: 10px;">Output Layer (Result)</div>
+                <div class="node node-output" id="node-out">Answer</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Slide 6: Real World AI -->
+    <div class="slide">
+        <h2>AI Magic Around You 🌟</h2>
+        <p>Neural Networks use this exact same process for things you use every day:</p>
+        <div style="display: flex; gap: 30px; justify-content: center; margin-top: 30px; width: 100%; box-sizing: border-box; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 250px; background: rgba(255,255,255,0.1); padding: 30px 20px; border-radius: 20px; box-sizing: border-box;">
+                <div style="font-size: 3.5rem; margin-bottom: 15px;">🗣️</div>
+                <h3 style="color: var(--primary); font-size: 1.4rem; margin: 10px 0;">Alexa / Siri</h3>
+                <p style="font-size: 1rem; line-height: 1.5; margin: 0;">Your Voice ➡️ Processing ➡️ Understanding</p>
+            </div>
+            <div style="flex: 1; min-width: 250px; background: rgba(255,255,255,0.1); padding: 30px 20px; border-radius: 20px; box-sizing: border-box;">
+                <div style="font-size: 3.5rem; margin-bottom: 15px;">🐶</div>
+                <h3 style="color: var(--accent1); font-size: 1.4rem; margin: 10px 0;">Snapchat Filters</h3>
+                <p style="font-size: 1rem; line-height: 1.5; margin: 0;">Camera ➡️ Processing ➡️ Funny Dog Ears</p>
+            </div>
+            <div style="flex: 1; min-width: 250px; background: rgba(255,255,255,0.1); padding: 30px 20px; border-radius: 20px; box-sizing: border-box;">
+                <div style="font-size: 3.5rem; margin-bottom: 15px;">🎮</div>
+                <h3 style="color: var(--accent2); font-size: 1.4rem; margin: 10px 0;">Video Games</h3>
+                <p style="font-size: 1rem; line-height: 1.5; margin: 0;">Player Moves ➡️ Processing ➡️ Enemy Attacks</p>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Navigation Controls -->
+<div class="controls">
+    <button id="prevBtn" onclick="prevSlide()" disabled>&#9664; Prev</button>
+    <button id="nextBtn" onclick="nextSlide()">Next &#9654;</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+    // --- Presentation Logic ---
+    let currentSlide = 0;
+    const slides = document.querySelectorAll('.slide');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+
+    function updateSlides() {
+        slides.forEach((slide, index) => {
+            slide.classList.remove('active', 'previous');
+            if (index === currentSlide) {
+                slide.classList.add('active');
+            } else if (index < currentSlide) {
+                slide.classList.add('previous');
+            }
+        });
+        prevBtn.disabled = currentSlide === 0;
+        nextBtn.disabled = currentSlide === slides.length - 1;
+    }
+
+    function nextSlide() {
+        if (currentSlide < slides.length - 1) {
+            currentSlide++; updateSlides();
+            if(material) material.color.setHex( Math.random() * 0xffffff );
+        }
+    }
+    function prevSlide() {
+        if (currentSlide > 0) {
+            currentSlide--; updateSlides();
+            if(material) material.color.setHex( 0x00f2fe );
+        }
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ') nextSlide();
+        if (e.key === 'ArrowLeft') prevSlide();
+    });
+
+    // --- Interactive Pizza Logic ---
+    function playPizzaAnimation() {
+        const ingred = document.getElementById('emoji-ingred');
+        const bake = document.getElementById('emoji-bake');
+        const pizza = document.getElementById('emoji-pizza');
+
+        // Reset
+        ingred.className = 'mg-emoji'; 
+        bake.className = 'mg-emoji';
+        pizza.className = 'mg-emoji';
+        pizza.style.opacity = '0.3';
+        pizza.style.filter = 'grayscale(1)';
+
+        // Step 1: Ingredients flow into processing
+        setTimeout(() => { ingred.classList.add('anim-ingred-flow'); }, 100);
+        
+        // Step 2: Processing starts
+        setTimeout(() => { bake.classList.add('anim-baking'); }, 1000);
+        
+        // Step 3: Pizza comes out
+        setTimeout(() => { 
+            bake.classList.remove('anim-baking');
+            pizza.style.opacity = '1';
+            pizza.style.filter = 'grayscale(0)';
+            pizza.classList.add('anim-pizza-pop');
+        }, 3500);
+    }
+
+    // --- Interactive Network Diagram Logic ---
+    function setupNetworkLines() {
+        const svg = document.querySelector('.paths');
+        svg.innerHTML = '';
+        
+        const inNode = document.getElementById('node-in');
+        const h1Node = document.getElementById('node-h1');
+        const h2Node = document.getElementById('node-h2');
+        const outNode = document.getElementById('node-out');
+        const container = document.getElementById('network-container');
+
+        const getRelativePos = (el) => {
+            let x = el.offsetWidth / 2;
+            let y = el.offsetHeight / 2;
+            while(el && el !== container && el !== document.body) {
+                x += el.offsetLeft;
+                y += el.offsetTop;
+                el = el.offsetParent;
+            }
+            return { x, y };
+        };
+
+        const drawLine = (n1, n2, id) => {
+            const p1 = getRelativePos(n1);
+            const p2 = getRelativePos(n2);
+
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', p1.x); line.setAttribute('y1', p1.y);
+            line.setAttribute('x2', p2.x); line.setAttribute('y2', p2.y);
+            line.setAttribute('class', 'path-line');
+            line.setAttribute('id', id);
+            svg.appendChild(line);
+        };
+
+        // Draw lines
+        if(inNode && h1Node) {
+            drawLine(inNode, h1Node, 'line-in-h1');
+            drawLine(inNode, h2Node, 'line-in-h2');
+            drawLine(h1Node, outNode, 'line-h1-out');
+            drawLine(h2Node, outNode, 'line-h2-out');
+        }
+    }
+    
+    // Setup lines on load and resize
+    setTimeout(setupNetworkLines, 500);
+    window.addEventListener('resize', setupNetworkLines);
+
+    function sendSignal() {
+        const h1 = document.getElementById('node-h1');
+        const h2 = document.getElementById('node-h2');
+        const out = document.getElementById('node-out');
+        const lineInH1 = document.getElementById('line-in-h1');
+        const lineInH2 = document.getElementById('line-in-h2');
+        const lineH1Out = document.getElementById('line-h1-out');
+        const lineH2Out = document.getElementById('line-h2-out');
+
+        // Reset
+        [lineInH1, lineInH2, lineH1Out, lineH2Out].forEach(l => {
+            if(l) l.setAttribute('class', 'path-line');
+        });
+        h1.style.transform = 'scale(1)'; h2.style.transform = 'scale(1)'; out.style.transform = 'scale(1)';
+
+        // 1. Data flows from Input to Hidden Layer
+        if(lineInH1) lineInH1.setAttribute('class', 'path-line path-flow-in');
+        if(lineInH2) lineInH2.setAttribute('class', 'path-line path-flow-in');
+        
+        setTimeout(() => {
+            h1.style.transform = 'scale(1.2)'; h1.style.boxShadow = '0 0 30px var(--accent1)';
+            h2.style.transform = 'scale(1.2)'; h2.style.boxShadow = '0 0 30px var(--accent1)';
+        }, 800);
+
+        // 2. Data flows from Hidden to Output
+        setTimeout(() => {
+            if(lineInH1) lineInH1.setAttribute('class', 'path-line');
+            if(lineInH2) lineInH2.setAttribute('class', 'path-line');
+            
+            if(lineH1Out) lineH1Out.setAttribute('class', 'path-line path-flow-out');
+            if(lineH2Out) lineH2Out.setAttribute('class', 'path-line path-flow-out');
+            
+            h1.style.transform = 'scale(1)'; h2.style.transform = 'scale(1)';
+        }, 1600);
+
+        // 3. Final Result Pops!
+        setTimeout(() => {
+            if(lineH1Out) lineH1Out.setAttribute('class', 'path-line');
+            if(lineH2Out) lineH2Out.setAttribute('class', 'path-line');
+            
+            out.style.transform = 'scale(1.3)'; out.style.boxShadow = '0 0 40px var(--accent2)';
+        }, 2600);
+        
+        setTimeout(() => {
+            out.style.transform = 'scale(1)'; out.style.boxShadow = '0 0 15px var(--accent2)';
+        }, 3400);
+    }
+
+    // --- Three.js 3D Background Logic ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x020208, 0.001);
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 2000);
+    camera.position.z = 400;
+
+    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    container.appendChild(renderer.domElement);
+
+    const particleCount = 200;
+    const particles = new THREE.BufferGeometry();
+    const positions = new Float32Array(particleCount * 3);
+    const velocities = [];
+    const range = 800;
+
+    for (let i = 0; i < particleCount; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * range;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * range;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * range;
+        velocities.push({
+            x: (Math.random() - 0.5) * 0.5,
+            y: (Math.random() - 0.5) * 0.5,
+            z: (Math.random() - 0.5) * 0.5
+        });
+    }
+
+    particles.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const pMaterial = new THREE.PointsMaterial({
+        color: 0x00f2fe, size: 4, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending
+    });
+
+    const particleSystem = new THREE.Points(particles, pMaterial);
+    scene.add(particleSystem);
+
+    const lineMaterial = new THREE.LineBasicMaterial({ color: 0x4facfe, transparent: true, opacity: 0.15 });
+    const lineGeometry = new THREE.BufferGeometry();
+    const linePositions = new Float32Array(particleCount * particleCount * 3);
+    lineGeometry.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
+    const linesMesh = new THREE.LineSegments(lineGeometry, lineMaterial);
+    scene.add(linesMesh);
+
+    let mouseX = 0, mouseY = 0, targetX = 0, targetY = 0;
+    document.addEventListener('mousemove', (event) => {
+        mouseX = (event.clientX - window.innerWidth / 2);
+        mouseY = (event.clientY - window.innerHeight / 2);
+    });
+
+    let material = pMaterial;
+    function animate() {
+        requestAnimationFrame(animate);
+
+        targetX = mouseX * 0.001; targetY = mouseY * 0.001;
+        scene.rotation.y += 0.05 * (targetX - scene.rotation.y);
+        scene.rotation.x += 0.05 * (targetY - scene.rotation.x);
+        scene.rotation.y += 0.002;
+
+        const positions = particleSystem.geometry.attributes.position.array;
+        let lineVertexIndex = 0;
+
+        for (let i = 0; i < particleCount; i++) {
+            positions[i * 3] += velocities[i].x;
+            positions[i * 3 + 1] += velocities[i].y;
+            positions[i * 3 + 2] += velocities[i].z;
+
+            if (Math.abs(positions[i * 3]) > range/2) velocities[i].x *= -1;
+            if (Math.abs(positions[i * 3 + 1]) > range/2) velocities[i].y *= -1;
+            if (Math.abs(positions[i * 3 + 2]) > range/2) velocities[i].z *= -1;
+
+            for (let j = i + 1; j < particleCount; j++) {
+                const dx = positions[i * 3] - positions[j * 3];
+                const dy = positions[i * 3 + 1] - positions[j * 3 + 1];
+                const dz = positions[i * 3 + 2] - positions[j * 3 + 2];
+                if (dx*dx + dy*dy + dz*dz < 15000) {
+                    linePositions[lineVertexIndex++] = positions[i * 3];
+                    linePositions[lineVertexIndex++] = positions[i * 3 + 1];
+                    linePositions[lineVertexIndex++] = positions[i * 3 + 2];
+                    linePositions[lineVertexIndex++] = positions[j * 3];
+                    linePositions[lineVertexIndex++] = positions[j * 3 + 1];
+                    linePositions[lineVertexIndex++] = positions[j * 3 + 2];
+                }
+            }
+        }
+
+        particleSystem.geometry.attributes.position.needsUpdate = true;
+        linesMesh.geometry.setDrawRange(0, lineVertexIndex / 3);
+        linesMesh.geometry.attributes.position.needsUpdate = true;
+        renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+</script>
+</body>
+</html>
